@@ -62,7 +62,14 @@ async function fetchBlob(
   upload?: BlobUpload,
 ): Promise<Pick<Response, "ok" | "statusText" | "arrayBuffer">> {
   if (!context) {
-    return upload ? fetch(url, { method: "PUT", ...upload }) : fetch(url);
+    const response = upload
+      ? await fetch(url, { method: "PUT", ...upload })
+      : await fetch(url);
+    if (upload || !response.ok) {
+      // Release unused streams without retrying a completed PUT on cleanup errors.
+      await response.body?.cancel().catch(() => {});
+    }
+    return response;
   }
   if ("caCerts" in context) {
     const client = Deno.createHttpClient({ caCerts: context.caCerts });
